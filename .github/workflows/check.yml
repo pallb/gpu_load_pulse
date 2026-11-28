@@ -1,0 +1,39 @@
+name: Check source package
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test
+      - name: Install and run the packed CLI
+        shell: pwsh
+        run: |
+          $npm = if ($IsWindows) { 'npm.cmd' } else { 'npm' }
+          $archive = & $npm pack --ignore-scripts --pack-destination $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $prefix = Join-Path $env:RUNNER_TEMP 'gpu-pulse-install'
+          & $npm install --global --ignore-scripts --prefix $prefix (Join-Path $env:RUNNER_TEMP $archive)
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $cli = Join-Path $prefix $(if ($IsWindows) { 'gpu-pulse.cmd' } else { 'bin/gpu-pulse' })
+          & $cli --help
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $snapshot = & $cli --snapshot
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not ($snapshot -match 'CPU SHARE') -or ($snapshot -match 'Process data unavailable')) {
+            throw 'The installed CLI could not read system processes.'
+          }

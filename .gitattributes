@@ -1,0 +1,2 @@
+# Keep the CLI shebang executable on Unix, including in packages built on Windows.
+/gpu-tui.mjs text eol=lf

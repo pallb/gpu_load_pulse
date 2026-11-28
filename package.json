@@ -1,0 +1,22 @@
+{
+  "name": "gpu-pulse",
+  "version": "1.0.0",
+  "description": "Live terminal dashboard for NVIDIA GPUs and system processes on Windows and Linux",
+  "private": true,
+  "main": "gpu-tui.mjs",
+  "bin": {
+    "gpu-pulse": "gpu-tui.mjs"
+  },
+  "files": [
+    "gpu-tui.mjs",
+    "dashboard.mjs",
+    "telemetry.mjs",
+    "linux-telemetry.mjs"
+  ],
+  "scripts": {
+    "start": "node ."
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
