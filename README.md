@@ -59,6 +59,8 @@ node gpu-tui.mjs --snapshot
 node gpu-tui.mjs
 ```
 
+On Windows, `./Start-GpuPulse.cmd` can also launch from a standard Node.js installation or a registered Codex desktop runtime. For a custom installation, set `GPU_PULSE_NODE` to the absolute path to `node.exe` before running the launcher. The npm-generated command uses npm's standard launcher and its Node.js lookup rules.
+
 ### Optional command on your PATH
 
 In PowerShell, install from the local checkout using npm's `.cmd` launcher.
@@ -85,6 +87,8 @@ GPU readings require a working NVIDIA driver. Run `nvidia-smi` in the same termi
 ```sh
 nvidia-smi
 ```
+
+GPU Pulse looks for helper executables in standard system and vendor directories. For a custom driver location, set `GPU_PULSE_NVIDIA_SMI` to the absolute path to the NVIDIA executable. Linux users with a custom `getconf` location can set `GPU_PULSE_GETCONF` to its absolute path.
 
 Use a window at least 48 columns wide and 24 rows tall. Widen to 80 columns for the rolling GPU history chart. GPU readings the driver cannot supply show a dash. CPU percentages appear after the second sample.
 

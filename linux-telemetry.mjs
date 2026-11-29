@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { promisify } from 'node:util';
+import { getconfPath, nvidiaSmiPath } from './tool-paths.mjs';
 
 const exec = promisify(execFile);
 const engines = [['sm', 'SM'], ['enc', 'Encode'], ['dec', 'Decode'], ['jpg', 'JPEG'], ['ofa', 'Optical Flow']];
@@ -54,7 +56,8 @@ export function parseNvidiaPmon(stdout, processes) {
 }
 
 async function readConstant(name) {
-  const { stdout } = await exec('getconf', [name], { timeout: 1500 });
+  const executable = getconfPath();
+  const { stdout } = await exec(executable, [name], { cwd: dirname(executable), timeout: 1500 });
   const result = Number(stdout.trim());
   if (!Number.isSafeInteger(result) || result <= 0) throw new Error(`Invalid ${name} from getconf`);
   return result;
@@ -70,9 +73,7 @@ export function createLinuxProcessReader() {
       throw error;
     });
     const [[ticks, pageSize], entries] = await Promise.all([constants, readdir('/proc')]);
-    const pmon = includeGpu ? exec('nvidia-smi', ['pmon', '-c', '1', '-s', 'um'], {
-      timeout: 3500, signal: controller.signal,
-    }).then(result => result.stdout, () => null) : null;
+    const pmon = includeGpu ? readPmon(controller.signal).catch(() => null) : null;
     const samples = await Promise.all(entries.filter(entry => /^[1-9]\d*$/.test(entry)).map(async entry => {
       const stat = await readFile(`/proc/${entry}/stat`, { encoding: 'utf8', signal: controller.signal }).catch(() => null);
       return stat && parseLinuxProcess(Number(entry), stat, ticks, pageSize);
@@ -83,4 +84,12 @@ export function createLinuxProcessReader() {
   }
 
   return { read, close: () => controller.abort() };
+}
+
+async function readPmon(signal) {
+  const executable = nvidiaSmiPath();
+  const { stdout } = await exec(executable, ['pmon', '-c', '1', '-s', 'um'], {
+    cwd: dirname(executable), timeout: 3500, signal,
+  });
+  return stdout;
 }

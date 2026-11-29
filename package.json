@@ -11,7 +11,8 @@
     "gpu-tui.mjs",
     "dashboard.mjs",
     "telemetry.mjs",
-    "linux-telemetry.mjs"
+    "linux-telemetry.mjs",
+    "tool-paths.mjs"
   ],
   "scripts": {
     "start": "node ."

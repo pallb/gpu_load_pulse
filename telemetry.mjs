@@ -1,8 +1,10 @@
 import { execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { dirname } from 'node:path';
 import { promisify } from 'node:util';
 import os from 'node:os';
 import { createLinuxProcessReader } from './linux-telemetry.mjs';
+import { nvidiaSmiPath, windowsPowerShellPath } from './tool-paths.mjs';
 
 const exec = promisify(execFile);
 const gpuFields = [
@@ -12,9 +14,10 @@ const gpuFields = [
 ];
 
 export async function readGpus() {
-  const { stdout } = await exec('nvidia-smi', [
+  const executable = nvidiaSmiPath();
+  const { stdout } = await exec(executable, [
     `--query-gpu=${gpuFields.join(',')}`, '--format=csv,noheader,nounits',
-  ], { windowsHide: true, timeout: 3500 });
+  ], { cwd: dirname(executable), windowsHide: true, timeout: 3500 });
   const devices = stdout.trim().split(/\r?\n/).map(line => {
     const fields = line.split(',').map(value => value.trim());
     const [id, name, driver, load, memoryLoad, used, total, temperature,
@@ -111,11 +114,11 @@ export function createProcessReader() {
   }
 
   function open() {
-    const systemRoot = process.env.SystemRoot ?? 'C:\\Windows';
-    const worker = spawn(`${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`, [
+    const executable = windowsPowerShellPath();
+    const worker = spawn(executable, [
       '-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
       Buffer.from(processScript, 'utf16le').toString('base64'),
-    ], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    ], { cwd: dirname(executable), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     child = worker;
     worker.stdout.setEncoding('utf8');
     const lines = createInterface({ input: worker.stdout, crlfDelay: Infinity });
@@ -141,9 +144,9 @@ export function createProcessReader() {
     worker.on('close', () => fail(new Error('Process collector exited')));
   }
 
-  function read(includeGpu = false) {
-    if (process.platform !== 'win32') return Promise.reject(new Error('Windows process collector required'));
-    if (pending) return Promise.reject(new Error('Process collection already in progress'));
+  async function read(includeGpu = false) {
+    if (process.platform !== 'win32') throw new Error('Process collector unavailable on this platform');
+    if (pending) throw new Error('Process collection already in progress');
     if (!child) open();
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
